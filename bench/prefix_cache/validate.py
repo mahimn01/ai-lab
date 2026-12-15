@@ -197,10 +197,12 @@ def load_file(path, spec, variant, *, verify_source=True):
     return meta, records
 
 
-def audit(root, *, complete=True):
+def audit(root, *, complete=True, experiments=plan):
     groups = defaultdict(list)
     inputs, codes, outputs, environment = {}, {}, {}, None
-    expected = {f"{spec[0]}-{v}.jsonl": (spec, v) for spec in plan() for v in spec[1]}
+    expected = {
+        f"{spec[0]}-{v}.jsonl": (spec, v) for spec in experiments() for v in spec[1]
+    }
     found = {path.name for path in root.glob("*.jsonl")}
     require(found and found <= expected.keys(), "missing run or unexpected files")
     if complete:
@@ -223,7 +225,7 @@ def audit(root, *, complete=True):
             codes.setdefault(variant, meta["code"]) == meta["code"],
             f"source changed for {variant}",
         )
-        tag = "reuse" if spec[0].startswith("reuse") else spec[0]
+        tag = "reuse" if spec[0].startswith("reuse") else spec[0].split("_block")[0]
         for case, r in rows:
             sig = request_id(r["prefill"]), request_id(r["warm"]), r.get("shared")
             key = (tag, case)

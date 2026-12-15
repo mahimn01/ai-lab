@@ -1,4 +1,4 @@
-"""Make four isolated MLX-LM source directories from two fetched Git objects."""
+"""Make isolated MLX-LM source directories from two fetched Git objects."""
 
 from __future__ import annotations
 
@@ -49,6 +49,7 @@ def prepare(repo, dest):
     for base, name, diff in (
         ("main", "integrated", "01-integrated.patch"),
         ("integrated", "revised", "02-revised.patch"),
+        ("revised", "natural", "03-natural.patch"),
     ):
         tree = dest / name
         shutil.copytree(dest / base, tree, symlinks=True)

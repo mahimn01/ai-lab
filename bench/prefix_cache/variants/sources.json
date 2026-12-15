@@ -5,7 +5,8 @@
   },
   "patches": {
     "01-integrated.patch": "fe249992887cc0fd676fcd758f3be7c931a52b8c1a12de584408bd8058cc5240",
-    "02-revised.patch": "b8c66ac5631da1d6a427a982578964f48ebb4f25d1e3e80bf898fd8b7cfb80d3"
+    "02-revised.patch": "b8c66ac5631da1d6a427a982578964f48ebb4f25d1e3e80bf898fd8b7cfb80d3",
+    "03-natural.patch": "addc6cf1f03101ec2983d61dbbc4370d9a3dd683bf5c19da13379e0840fd413a"
   },
   "files": {
     "main": {
@@ -35,6 +36,13 @@
       "mlx_lm/server_v2/engine/generations.py": "0f35d371d5ce71516a9212ce067d18ff634305122a200c06996b7e9a1a265db9",
       "tests/test_server.py": "6c5c01ade39cef28fc1fe7b72c75943cb4f45d77837a99474ddf58177dc85ae7",
       "tests/server_v2/engine/test_core.py": "27a52783b4bee34934d85b8949699e203be0ae259746d0546020b678e343421a"
+    },
+    "natural": {
+      "mlx_lm/models/cache.py": "5728638423d38ce20ea99fd24d8e3ba433f98d6699a4784a506eb08fc020cd75",
+      "mlx_lm/server_v2/engine/core.py": "3f713a6fd0fa2e08bdff890165a287201050498917097d7fc1e4ba50a6825f2d",
+      "mlx_lm/server_v2/engine/generations.py": "0f35d371d5ce71516a9212ce067d18ff634305122a200c06996b7e9a1a265db9",
+      "tests/test_server.py": "6c5c01ade39cef28fc1fe7b72c75943cb4f45d77837a99474ddf58177dc85ae7",
+      "tests/server_v2/engine/test_core.py": "38ae43906dba3075ad9c2245dad76c1c4972dda681bcd9d959148a0b2f6bacd7"
     }
   }
 }

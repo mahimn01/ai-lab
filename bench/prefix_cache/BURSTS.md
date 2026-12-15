@@ -35,6 +35,8 @@ In the ordinary runs, starting with an empty store, priming with a fourth questi
 
 This is one reproducible counterexample to a claim of identical outputs across versions. It gives no estimate of how often this happens or which answer is better. A policy that captures only naturally occurring chunk boundaries would avoid imposing this particular split, at the cost of fewer opportunities for reuse. Other requests can still change the batch schedule.
 
+The [checkpoint placement follow-up](PLACEMENT.md) tests that alternative in the engine and measures how much reuse it gives up.
+
 ## Data and reproduction
 
 The two rounds ran in fresh processes on one 64 GB M5 Pro with MLX 0.32.5 and the same frozen model and [source files](variants/sources.json) as the paired study. The revision ran first in round one and upstream ran first in round two. Each round contains 15 bursts, including the controls. The resulting 90 completions are repeated observations of three synthetic questions. Reading and hashing the arrays synchronizes work, so these runs make no latency claim.

@@ -6,7 +6,7 @@ The more interesting result came from giving the cache **exactly enough space fo
 
 **A limit on output equivalence.** All 234 warm and cold pairs in this study matched within their versions. In a [separate three-request experiment](BURSTS.md), one longer answer differed from upstream at token seven with an 8,192-token prefill step. Changing the chunk boundary reproduced the difference even with cache reads disabled.
 
-[Raw trials](results/) · [Summary CSV](summary.csv) · [Source revisions and hashes](variants/sources.json) · [Eviction measurements](eviction.json) · [Concurrent requests](BURSTS.md)
+[Raw trials](results/) · [Summary CSV](summary.csv) · [Source revisions and hashes](variants/sources.json) · [Eviction measurements](eviction.json) · [Concurrent requests](BURSTS.md) · [Checkpoint placement](PLACEMENT.md)
 
 ## What changed
 
@@ -93,6 +93,8 @@ Two [additional probes](probes.json) exercise the revised store without loading 
 | `revised` | Integrated with [the additional fixes and tests](variants/02-revised.patch) |
 
 The last two trees are experimental reconstructions in this repository. The public PR may change independently. The patches contain MLX-LM code under its [MIT license](variants/LICENSE). Codex assisted with the code, experiments, tests and write-up.
+
+The preparation script also builds a fifth tree for a [separate comparison of checkpoint placement](PLACEMENT.md). It saves state only at existing chunk boundaries. That removed the observed token change at a large prefill step, but lost all reuse for the 4,096-token document at that step. The extra tree is excluded from the 234 pairs above.
 
 ## Reproduce
 

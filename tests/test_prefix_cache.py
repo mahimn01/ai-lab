@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bench.prefix_cache import matrix, validate, validate_burst, workloads
+from bench.prefix_cache import matrix, placement, validate, validate_burst, workloads
 
 ROOT = Path(matrix.__file__).parent
 RESULTS = ROOT / "results"
@@ -52,6 +52,29 @@ class PrefixCacheTest(unittest.TestCase):
         for name, digest in manifest["patches"].items():
             data = (ROOT / "variants" / name).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
+
+    def test_checkpoint_placement(self):
+        groups, variations = placement.audit(ROOT / "placement_runs")
+        self.assertFalse(variations)
+        self.assertEqual(len(groups), 6)
+        for (step, case, variant), pairs in groups.items():
+            self.assertEqual(case, "4096")
+            self.assertEqual(len(pairs), 6)
+            expected = {"step384": 2304, "step512": 4096, "step8192": 0}
+            hits = expected[step] if variant == "natural" else 4096
+            for row in pairs:
+                self.assertEqual(row["warm"]["cached"], hits)
+                self.assertTrue(row["exact"])
+        rows = list(validate.summaries(groups))
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+        self.assertEqual(buf.getvalue(), (ROOT / "placement.csv").read_text())
+        for name in ("round1", "round2"):
+            placement.check_bursts(
+                ROOT / "bursts/natural.jsonl", ROOT / "bursts" / name
+            )
 
     def test_reject_incomplete_or_inconsistent_runs(self):
         sample = RESULTS / "reuse0-main.jsonl"
