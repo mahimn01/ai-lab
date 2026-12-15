@@ -1,0 +1,386 @@
+{
+  "integrated": {
+    "device": "Apple M5 Pro",
+    "measurements": [
+      {
+        "after_eval": 131076,
+        "after_evict": 8388612,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 262148,
+        "after_evict": 8388616,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 262148,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 33554436,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 1048580,
+        "after_evict": 33554440,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 1048580,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 131076,
+        "after_evict": 8388612,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 163844,
+        "after_evict": 8388612,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 153604,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 33554436,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 622596,
+        "after_evict": 33554436,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 614404,
+        "with_child": 33554440
+      }
+    ],
+    "mlx": "0.32.5",
+    "source": "9241cba3b667ddaee571488d6bb72edf9f64ea9bec2f313d2d6ae8faaa742297",
+    "variant": "integrated"
+  },
+  "main": {
+    "device": "Apple M5 Pro",
+    "measurements": [
+      {
+        "after_eval": 131076,
+        "after_evict": 131076,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8519688
+      },
+      {
+        "after_eval": 163844,
+        "after_evict": 163844,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 153604,
+        "with_child": 8552456
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 524292,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 34078728
+      },
+      {
+        "after_eval": 622596,
+        "after_evict": 622596,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 614404,
+        "with_child": 34177032
+      },
+      {
+        "after_eval": 131076,
+        "after_evict": 131076,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8519688
+      },
+      {
+        "after_eval": 163844,
+        "after_evict": 163844,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 153604,
+        "with_child": 8552456
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 524292,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 34078728
+      },
+      {
+        "after_eval": 622596,
+        "after_evict": 622596,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 614404,
+        "with_child": 34177032
+      }
+    ],
+    "mlx": "0.32.5",
+    "source": "2d05a45d369a6761f00c1636e8d907328f17db32d4f3ee6ce6dcb72af44fe306",
+    "variant": "main"
+  },
+  "original": {
+    "device": "Apple M5 Pro",
+    "measurements": [
+      {
+        "after_eval": 131076,
+        "after_evict": 8388612,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 262148,
+        "after_evict": 8388616,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 262148,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 33554436,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 1048580,
+        "after_evict": 33554440,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 1048580,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 131076,
+        "after_evict": 8388612,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 163844,
+        "after_evict": 8388612,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 153604,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 33554436,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 622596,
+        "after_evict": 33554436,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 614404,
+        "with_child": 33554440
+      }
+    ],
+    "mlx": "0.32.5",
+    "source": "fc7ec5f4086294fc580c9147325c13bbb536b6fbdb9fb7173964c4da6a9ae834",
+    "variant": "original"
+  },
+  "revised": {
+    "device": "Apple M5 Pro",
+    "measurements": [
+      {
+        "after_eval": 131076,
+        "after_evict": 131076,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 163844,
+        "after_evict": 163844,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 153604,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 524292,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 622596,
+        "after_evict": 622596,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "KVCache",
+        "length": 300,
+        "logical": 614404,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 131076,
+        "after_evict": 131076,
+        "before": 131076,
+        "charged": 131076,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 131076,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 163844,
+        "after_evict": 163844,
+        "before": 163844,
+        "charged": 153604,
+        "heads": 1,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 153604,
+        "with_child": 8388616
+      },
+      {
+        "after_eval": 524292,
+        "after_evict": 524292,
+        "before": 524292,
+        "charged": 524292,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 256,
+        "logical": 524292,
+        "with_child": 33554440
+      },
+      {
+        "after_eval": 622596,
+        "after_evict": 622596,
+        "before": 622596,
+        "charged": 614404,
+        "heads": 4,
+        "leaf": "ConcatenateKVCache",
+        "length": 300,
+        "logical": 614404,
+        "with_child": 33554440
+      }
+    ],
+    "mlx": "0.32.5",
+    "source": "5728638423d38ce20ea99fd24d8e3ba433f98d6699a4784a506eb08fc020cd75",
+    "variant": "revised"
+  }
+}

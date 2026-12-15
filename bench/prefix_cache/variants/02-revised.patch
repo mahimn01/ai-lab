@@ -1,0 +1,540 @@
+diff --git a/mlx_lm/models/cache.py b/mlx_lm/models/cache.py
+index 541618b7742e7e7127ef41e7fceca76d88552832..d1af81a7d52d02d2ccef3c2d9a247d26c8205043 100644
+--- a/mlx_lm/models/cache.py
++++ b/mlx_lm/models/cache.py
+@@ -1,9 +1,9 @@
+ # Copyright © 2023 Apple Inc.
+
+ import copy
+-from collections import deque
++from collections import OrderedDict, deque
+ from dataclasses import dataclass
+-from typing import Any, Dict, List, Optional
++from typing import Any, Dict, List, Optional, Sequence
+
+ import mlx.core as mx
+ import mlx.nn as nn
+@@ -333,6 +333,8 @@ class QuantizedKVCache(_BaseCache):
+
+     @property
+     def nbytes(self):
++        if self.keys is None:
++            return 0
+         return tree_reduce(lambda a, x: a + x.nbytes, (self.keys, self.values), 0)
+
+
+@@ -1552,13 +1554,19 @@ def extract_state_snapshot(prompt_cache: List[Any]) -> List[Any]:
+     return out
+
+
+-def _slice_unbounded_kv_leaf(c: Any, target_offset: int) -> Any:
++def _slice_unbounded_kv_leaf(
++    c: Any, target_offset: int, *, capacity: Optional[int] = None
++) -> Any:
+     target = max(0, min(target_offset, c.offset))
+     if type(c) is KVCache:
+         out = KVCache()
+         if target > 0 and c.keys is not None:
+             n_steps = (c.step + target - 1) // c.step
+-            alloc = min(n_steps * c.step, c.keys.shape[2])
++            alloc = (
++                capacity
++                if capacity is not None
++                else min(n_steps * c.step, c.keys.shape[2])
++            )
+             if alloc > target:
+                 out.keys = mx.zeros(
+                     (*c.keys.shape[:2], alloc, c.keys.shape[3]), dtype=c.keys.dtype
+@@ -1579,7 +1587,11 @@ def _slice_unbounded_kv_leaf(c: Any, target_offset: int) -> Any:
+         out = QuantizedKVCache(group_size=c.group_size, bits=c.bits)
+         if target > 0 and c.keys is not None:
+             n_steps = (c.step + target - 1) // c.step
+-            alloc = min(n_steps * c.step, c.keys[0].shape[-2])
++            alloc = (
++                capacity
++                if capacity is not None
++                else min(n_steps * c.step, c.keys[0].shape[-2])
++            )
+
+             def _slice_quant(tup):
+                 if alloc > target:
+@@ -1664,12 +1676,18 @@ def _reconstruct_hybrid_tree(
+     return out
+
+
+-def _dehydrate_unbounded_kv_in_place(prompt_cache: List[Any]) -> None:
+-    """Release unbounded KV buffers while preserving layer ``offset`` metadata."""
++def _dehydrate_unbounded_kv_in_place(prompt_cache: List[Any]) -> tuple[int, ...]:
++    """Keep the allocation sizes. Entries extracted from a batch have no padding."""
++    capacities = []
+     for c in _cache_leaves(prompt_cache):
+         if _is_unbounded_kv(c):
++            keys = c.keys
++            if type(c) is QuantizedKVCache and keys is not None:
++                keys = keys[0]
++            capacities.append(keys.shape[-2] if keys is not None else 0)
+             c.keys = None
+             c.values = None
++    return tuple(capacities)
+
+
+ def _rehydrate_unbounded_kv_in_place(
+@@ -1677,15 +1695,25 @@ def _rehydrate_unbounded_kv_in_place(
+     target_len: int,
+     source_cache: List[Any],
+     source_len: int,
++    capacities: tuple[int, ...],
+ ) -> None:
+     """Materialize sliced unbounded KV buffers back onto a dehydrated ancestor."""
+     trim_amount = max(0, source_len - target_len)
++    sizes = iter(capacities)
++    buffers = []
+     for t_c, s_c in zip(_cache_leaves(target_cache), _cache_leaves(source_cache)):
+         if _is_unbounded_kv(t_c):
+-            sliced = _slice_unbounded_kv_leaf(s_c, s_c.offset - trim_amount)
++            sliced = _slice_unbounded_kv_leaf(
++                s_c, s_c.offset - trim_amount, capacity=next(sizes)
++            )
+             t_c.keys = sliced.keys
+             t_c.values = sliced.values
+             t_c.offset = sliced.offset
++            if t_c.keys is not None:
++                buffers.append((t_c.keys, t_c.values))
++    # Lazy slices keep the evicted entry alive until they run.
++    if buffers:
++        mx.async_eval(buffers)
+
+
+ def _has_strict_value_descendant(node: Dict[Any, Any]) -> bool:
+@@ -1879,8 +1907,9 @@ class LRUPromptCache:
+         can_share_kv: bool = False
+         has_kv: bool = True
+         orig_kv_nbytes: int = 0
++        kv_capacities: tuple[int, ...] = ()
+
+-    @dataclass
++    @dataclass(eq=False)
+     class AnchorEntry:
+         state_cache: List[Any]
+         nbytes: int
+@@ -1921,6 +1950,7 @@ class LRUPromptCache:
+         self.max_bytes = max_bytes
+         self._trie = PromptTrie()
+         self._lru = LRUPromptCache.CacheOrder()
++        self._anchors = OrderedDict()
+         self._n_bytes = 0
+         self._n_bytes_by_type = {k: 0 for k in self._lru._ordering}
+
+@@ -1974,19 +2004,19 @@ class LRUPromptCache:
+             return self._materialize_entry(result.model, result.exact, cache_entry), []
+
+         short_length = len(result.shorter) if result.shorter is not None else 0
+-        max_prefix = min(len(tokens) - 1, result.common_prefix) if tokens else 0
+
+         if result.longer is not None and result.common_prefix > short_length:
+             cache_entry = self._trie.get(result.model, result.longer)
+             if can_trim_prompt_cache(cache_entry.prompt_cache):
+-                prefix = max_prefix
++                prefix = min(len(tokens) - 1, result.common_prefix)
+                 cache = self._materialize_entry(
+                     result.model, result.longer, cache_entry, target_len=prefix
+                 )
+                 return cache, tokens[prefix:]
+
++            # Like a full entry, an anchor can cover the whole lookup.
+             anchor_len, anchor = self._trie.search_anchor(
+-                result.model, tokens, max_prefix
++                result.model, tokens, result.common_prefix
+             )
+             if anchor is not None and anchor_len > short_length:
+                 desc = self._trie.find_kv_descendant(result.model, tokens[:anchor_len])
+@@ -2011,7 +2041,7 @@ class LRUPromptCache:
+
+     def _dehydrate_entry(self, entry: "LRUPromptCache.CacheEntry") -> None:
+         if entry.can_share_kv and entry.has_kv:
+-            _dehydrate_unbounded_kv_in_place(entry.prompt_cache)
++            entry.kv_capacities = _dehydrate_unbounded_kv_in_place(entry.prompt_cache)
+             entry.has_kv = False
+             entry.nbytes -= entry.orig_kv_nbytes
+             self._n_bytes -= entry.orig_kv_nbytes
+@@ -2034,6 +2064,7 @@ class LRUPromptCache:
+         self._n_bytes -= entry.nbytes
+         self._n_bytes_by_type[entry.cache_type] -= entry.nbytes
+         for anc in removed_anchors:
++            del self._anchors[anc]
+             self._n_bytes -= anc.nbytes
+
+         if rehydrate_idx is not None:
+@@ -2049,8 +2080,10 @@ class LRUPromptCache:
+                     rehydrate_idx,
+                     evicted.prompt_cache,
+                     len(ev_tokens),
++                    anc_entry.kv_capacities,
+                 )
+                 anc_entry.has_kv = True
++                anc_entry.kv_capacities = ()
+                 anc_entry.nbytes += anc_entry.orig_kv_nbytes
+                 self._n_bytes += anc_entry.orig_kv_nbytes
+                 self._n_bytes_by_type[anc_entry.cache_type] += anc_entry.orig_kv_nbytes
+@@ -2074,13 +2107,20 @@ class LRUPromptCache:
+             return
+         if nbytes is None:
+             nbytes = sum(c.nbytes for c in _cache_leaves(state_cache) if c is not None)
+-        prev = node.pop(_TRIE_ANCHOR, None)
++        self._admit_anchor(node, state_cache, nbytes)
++
++    def _admit_anchor(self, node, state_cache, nbytes):
++        # A snapshot is useful only while its backing entry survives.
++        prev = node.get(_TRIE_ANCHOR)
++        delta = nbytes - (prev.nbytes if prev is not None else 0)
++        if self._n_bytes + delta > self.max_bytes:
++            return
+         if prev is not None:
+-            self._n_bytes -= prev.nbytes
+-        node[_TRIE_ANCHOR] = LRUPromptCache.AnchorEntry(state_cache, nbytes)
+-        self._n_bytes += nbytes
+-        while self._n_bytes > self.max_bytes and len(self._lru) > 0:
+-            self._evict_one()
++            del self._anchors[prev]
++        anchor = LRUPromptCache.AnchorEntry(state_cache, nbytes)
++        node[_TRIE_ANCHOR] = anchor
++        self._anchors[anchor] = node
++        self._n_bytes += delta
+
+     def insert_cache(
+         self,
+@@ -2092,6 +2132,7 @@ class LRUPromptCache:
+         nbytes: Optional[int] = None,
+         kv_nbytes: Optional[int] = None,
+         can_share_kv: Optional[bool] = None,
++        anchors: Sequence[tuple[int, List[Any], int]] = (),
+     ):
+         # The caller can give the size, e.g. the same one on all ranks.
+         local_kv, _ = split_prompt_cache_nbytes(prompt_cache)
+@@ -2130,6 +2171,7 @@ class LRUPromptCache:
+         # A full entry at this node supersedes an intermediate state anchor here.
+         if _TRIE_ANCHOR in target_node:
+             old_anchor = target_node.pop(_TRIE_ANCHOR)
++            del self._anchors[old_anchor]
+             self._n_bytes -= old_anchor.nbytes
+
+         # If it is a trimmable cache remove all prefixes cause they just take
+@@ -2149,10 +2191,13 @@ class LRUPromptCache:
+                 self._dehydrate_entry(entry)
+
+         # Ensure we match the constraints
+-        while len(self._lru) > self.max_size and len(self._lru) > 0:
+-            self._evict_one()
+-        while self._n_bytes > self.max_bytes and len(self._lru) > 0:
+-            self._evict_one()
++        self.trim_to(n_sequences=self.max_size, n_bytes=self.max_bytes)
++
++        # Use the path we already walked. The new entry may itself have been evicted.
++        if target_node.get(_TRIE_VALUE) is entry:
++            for pos, state_cache, state_bytes in anchors:
++                if 0 < pos < len(tokens) and _TRIE_VALUE not in path[pos]:
++                    self._admit_anchor(path[pos], state_cache, state_bytes)
+
+     def trim_to(
+         self, *, n_sequences: Optional[int] = None, n_bytes: Optional[int] = None
+@@ -2162,6 +2207,11 @@ class LRUPromptCache:
+
+         while len(self._lru) > n_sequences and len(self._lru) > 0:
+             self._evict_one()
++        # Discard optional state before evicting a full checkpoint for space.
++        while self._n_bytes > n_bytes and self._anchors:
++            anchor, node = self._anchors.popitem(last=False)
++            del node[_TRIE_ANCHOR]
++            self._n_bytes -= anchor.nbytes
+         while self._n_bytes > n_bytes and len(self._lru) > 0:
+             self._evict_one()
+
+diff --git a/mlx_lm/server_v2/engine/core.py b/mlx_lm/server_v2/engine/core.py
+index 30944badd1e328ffb065a186d53b9af252e8db31..f701cc8d324d948b0b27df193638d353c748a27e 100644
+--- a/mlx_lm/server_v2/engine/core.py
++++ b/mlx_lm/server_v2/engine/core.py
+@@ -506,8 +506,11 @@ class _Worker:
+             return
+
+         if generation is self._prefilling and generation.num_computed > 0:
+-            self._store_cache(generation.prompt_cache, generation.prefilled_tokens)
+-            self._commit_anchors(generation)
++            self._store_cache(
++                generation.prompt_cache,
++                generation.prefilled_tokens,
++                anchors=generation.anchors,
++            )
+
+         event = protocol.FinishedEvent(
+             reason=protocol.FinishReason.CANCELLED, usage=generation.usage
+@@ -518,8 +521,7 @@ class _Worker:
+         """One step: remove the ended rows, prefill, then decode one token each."""
+         # First: it frees memory, and stores the caches the prefill looks up.
+         for prompt_cache, all_tokens, anchors in self._decoding.remove_dropped():
+-            self._store_cache(prompt_cache, all_tokens)
+-            self._commit_anchor_list(anchors, all_tokens)
++            self._store_cache(prompt_cache, all_tokens, anchors=anchors)
+
+         self._prefill_step()
+
+@@ -589,6 +591,8 @@ class _Worker:
+                 num_cached=generation.num_cached,
+             )
+             if not self._trimmable
++            and self._config.prompt_cache_size
++            and self._config.prompt_cache_bytes
+             else None
+         )
+
+@@ -619,42 +623,27 @@ class _Worker:
+
+     def _stage_anchor(self, generation: generations.Generation) -> None:
+         """Snapshot non-trimmable state at a block boundary without copying KV."""
+-        state_cache = cache.extract_state_snapshot(generation.prompt_cache)
+         _, state_bytes = cache.split_prompt_cache_nbytes(generation.prompt_cache)
+         state_bytes = distributed.all_max(self._group, state_bytes)
+-        generation.anchors.append((generation.num_prefilled, state_cache, state_bytes))
+-
+-    def _commit_anchor_list(
+-        self,
+-        anchors: list[tuple[int, list[Any], int]],
+-        tokens: Sequence[int],
+-    ) -> None:
+-        for pos, state_cache, state_bytes in anchors:
+-            if pos < len(tokens):
+-                self._cache_store.insert_anchor(
+-                    model=None,
+-                    tokens=list(tokens[:pos]),
+-                    state_cache=state_cache,
+-                    nbytes=state_bytes,
+-                )
+-
+-    def _commit_anchors(self, generation: generations.Generation) -> None:
+-        """Attach staged state anchors under a stored descendant cache entry."""
+-        if not generation.anchors:
++        if generation.anchor_bytes + state_bytes > self._config.prompt_cache_bytes:
+             return
+-        ready = [a for a in generation.anchors if a[0] < generation.num_prefilled]
+-        generation.anchors = [
+-            a for a in generation.anchors if a[0] >= generation.num_prefilled
+-        ]
+-        self._commit_anchor_list(ready, generation.prefilled_tokens)
++        state_cache = cache.extract_state_snapshot(generation.prompt_cache)
++        generation.anchors.append((generation.num_prefilled, state_cache, state_bytes))
++        generation.anchor_bytes += state_bytes
+
+     def _store_checkpoint(
+         self, generation: generations.Generation, kind: protocol.CheckpointKind
+     ) -> None:
+         """Store a copy of the prompt cache at the current prefill position."""
+         checkpoint = copy.deepcopy(generation.prompt_cache)
+-        self._store_cache(checkpoint, generation.prefilled_tokens, cache_type=kind)
+-        self._commit_anchors(generation)
++        self._store_cache(
++            checkpoint,
++            generation.prefilled_tokens,
++            cache_type=kind,
++            anchors=generation.anchors,
++        )
++        generation.anchors = []
++        generation.anchor_bytes = 0
+
+     def _store_cache(
+         self,
+@@ -662,6 +651,7 @@ class _Worker:
+         tokens: list[int],
+         *,
+         cache_type: str = "assistant",
++        anchors: Sequence[tuple[int, list[Any], int]] = (),
+     ) -> None:
+         """Keep a cache in the cache store, at the same size on every rank."""
+         # A pipeline rank holds only its layers: every rank counts the largest.
+@@ -678,6 +668,7 @@ class _Worker:
+                 nbytes=nbytes,
+                 kv_nbytes=kv_bytes,
+                 can_share_kv=self._share_kv,
++                anchors=anchors,
+             )
+             return
+
+diff --git a/mlx_lm/server_v2/engine/generations.py b/mlx_lm/server_v2/engine/generations.py
+index 7fdd1bf5eb7e9c06f9bff697f5518bde46ccbdcf..fcd40dd1bf36500221fa7bed03d6b53cc48f34ea 100644
+--- a/mlx_lm/server_v2/engine/generations.py
++++ b/mlx_lm/server_v2/engine/generations.py
+@@ -33,6 +33,7 @@ class Generation:
+     # Set when the prefill starts, and cleared when the decode batch takes it.
+     prompt_cache: list[Any] | None = None
+     anchors: list[tuple[int, list[Any], int]] = dataclasses.field(default_factory=list)
++    anchor_bytes: int = 0
+     num_prefilled: int = 0
+     num_cached: int = 0
+
+diff --git a/tests/server_v2/engine/test_core.py b/tests/server_v2/engine/test_core.py
+index 6720e007daac0fdbccd27c288038a7962fee4619..254a1b2fad9426bc4d48b77e08878fa1ff6b1ed8 100644
+--- a/tests/server_v2/engine/test_core.py
++++ b/tests/server_v2/engine/test_core.py
+@@ -385,6 +385,32 @@ class TestEngine(unittest.IsolatedAsyncioTestCase):
+             offsets = [c.kwargs["prompt_cache"][0].offset for c in calls]
+             self.assertEqual(offsets, [n for n, _ in stored])
+
++    async def test_skip_anchors_when_caching_is_disabled(self):
++        self.enterContext(mock.patch.object(core, "_ANCHOR_STRIDE", 4))
++        for config in (dict(prompt_cache_size=0), dict(prompt_cache_bytes=0)):
++            engine = await self.engine(prefill_step_size=6, **config)
++            engine._worker._trimmable = False
++            with mock.patch.object(core.cache, "extract_state_snapshot") as snapshot:
++                await self.collect(self.submit(engine, max_tokens=1))
++                snapshot.assert_not_called()
++            self.assertEqual(engine._worker._cache_store.nbytes, 0)
++
++    async def test_staged_snapshots_respect_the_byte_limit(self):
++        engine = await self.engine(start=False, prompt_cache_bytes=12)
++        worker = engine._worker
++        request = protocol.Request(self.prompt)
++        generation = worker._new_generation(
++            core._Submit(handle=0, request=request, max_tokens=1)
++        )
++        state = core.cache.ArraysCache(size=1)
++        state[0] = mx.zeros((2,), dtype=mx.float32)
++        generation.prompt_cache = [state]
++        for pos in (4, 8, 12):
++            generation.num_prefilled = pos
++            worker._stage_anchor(generation)
++        self.assertEqual([a[0] for a in generation.anchors], [4])
++        self.assertEqual(generation.anchor_bytes, 8)
++
+     async def test_hybrid_anchor_reuse_matches_cold_prefill(self):
+         class BatchStatefulCache(core.cache.BatchKVCache):
+             def extract(self, idx):
+diff --git a/tests/test_server.py b/tests/test_server.py
+index 424fbba6eb54e52b91c22062fe4233d14db1bc03..ac0c984726d9d379749ac702477af790951c9359 100644
+--- a/tests/test_server.py
++++ b/tests/test_server.py
+@@ -1012,6 +1012,114 @@ class TestLRUPromptCache(unittest.TestCase):
+         cache.insert_cache(model, [8], [MockCache("e")], nbytes=4)
+         self.assertEqual(cache.nbytes, 10)
+
++    def test_anchors_use_only_spare_bytes(self):
++        def state(nbytes):
++            c = ArraysCache(size=1)
++            c[0] = mx.zeros((nbytes,), dtype=mx.uint8)
++            return [c]
++
++        for limit in (100, 110, 119, 120):
++            with self.subTest(limit=limit):
++                store = LRUPromptCache(max_bytes=limit)
++                store.insert_cache(None, [1, 2, 3], state(100))
++                store.insert_anchor(None, [1, 2], state(20))
++                self.assertEqual(len(store), 1)
++                self.assertEqual(store.nbytes, 120 if limit == 120 else 100)
++                self.assertEqual(store.fetch_nearest_cache(None, [1, 2, 3])[1], [])
++                rest = store.fetch_nearest_cache(None, [1, 2, 4])[1]
++                self.assertEqual(rest, [4] if limit == 120 else [1, 2, 4])
++
++        # A replacement that does not fit must leave the old anchor intact.
++        store = LRUPromptCache(max_bytes=120)
++        store.insert_cache(None, [1, 2, 3], state(100))
++        store.insert_anchor(None, [1, 2], state(20))
++        store.insert_anchor(None, [1, 2], state(21))
++        self.assertEqual(store.nbytes, 120)
++        self.assertEqual(store.fetch_nearest_cache(None, [1, 2, 4])[1], [4])
++        store.insert_anchor(None, [1, 2], state(16))
++        self.assertEqual(store.nbytes, 116)
++        store.trim_to(n_bytes=100)
++        self.assertEqual((len(store), store.nbytes), (1, 100))
++        store.insert_anchor(None, [1, 2], state(20))
++        store.insert_cache(None, [5, 6], state(20))
++        self.assertEqual((len(store), store.nbytes), (2, 120))
++        self.assertEqual(store.fetch_nearest_cache(None, [1, 2, 3])[1], [])
++        store.trim_to(n_sequences=0)
++        self.assertEqual(store.nbytes, 0)
++
++    def test_staged_anchors_follow_the_surviving_path(self):
++        def state(tag):
++            c = ArraysCache(size=1)
++            c[0] = mx.array([tag], dtype=mx.int32)
++            return [c]
++
++        tokens = list(range(40))
++        anchors = [(pos, state(pos), 4) for pos in (8, 16, 24, 32, 40)]
++        for limit in (3, 12, 20):
++            store = LRUPromptCache(max_bytes=limit)
++            with mock.patch.object(store._trie, "get_node", side_effect=AssertionError):
++                store.insert_cache(None, tokens, state(40), anchors=anchors)
++            self.assertEqual(store.nbytes, 0 if limit == 3 else limit)
++            if limit >= 4:
++                branch = tokens[:33] + [100]
++                expected = 16 if limit == 12 else 32
++                cache, rest = store.fetch_nearest_cache(None, branch)
++                self.assertEqual(cache[0][0].item(), expected)
++                self.assertEqual(rest, branch[expected:])
++            store.trim_to(n_sequences=0)
++            self.assertFalse(store._anchors)
++            self.assertEqual(store.nbytes, 0)
++
++    def test_quantized_hybrid_prefix_survives_eviction(self):
++        def hybrid(n):
++            data = mx.arange(n * 64, dtype=mx.float32).reshape(1, 1, n, 64)
++            kv = KVCache()
++            kv.update_and_fetch(data, data + 1)
++            state = ArraysCache(size=1)
++            state[0] = mx.array([n])
++            return [CacheList(kv.to_quantized(bits=4), state)]
++
++        store = LRUPromptCache()
++        prefix = hybrid(300)
++        kv = prefix[0].caches[0]
++        expected = kv.keys_and_values()
++        store.insert_cache(None, [1] * 300, prefix, cache_type="user")
++        store.insert_cache(None, [1] * 600, hybrid(600))
++        self.assertEqual(kv.nbytes, 0)
++        for remaining in (2, 1):
++            store.trim_to(n_sequences=remaining)
++            fetched, rest = store.fetch_nearest_cache(None, [1] * 300)
++            self.assertEqual(rest, [])
++            restored, state = fetched[0].caches
++            self.assertEqual(state[0].item(), 300)
++            self.assertEqual((restored.bits, restored.offset), (4, 300))
++            for actual, original in zip(restored.keys_and_values(), expected):
++                for x, y in zip(actual, original):
++                    self.assertTrue(mx.array_equal(x, y).item())
++        self.assertEqual(store.nbytes, prefix[0].nbytes)
++
++    def test_hybrid_restore_preserves_unpadded_allocation(self):
++        def hybrid(n):
++            # An entry extracted from a batch has no step padding.
++            kv = KVCache()
++            kv.keys = mx.arange(n).reshape(1, 1, n, 1)
++            kv.values = kv.keys + 1
++            kv.offset = n
++            state = ArraysCache(size=1)
++            state[0] = mx.array([n])
++            return [kv, state]
++
++        store = LRUPromptCache()
++        short = hybrid(300)
++        store.insert_cache(None, [1] * 300, short, cache_type="user")
++        size = store.nbytes
++        store.insert_cache(None, [1] * 600, hybrid(600))
++        self.assertIsNone(short[0].keys)
++        store.trim_to(n_sequences=1)
++        self.assertEqual(store.nbytes, size)
++        self.assertEqual(sum(c.nbytes for c in short), store.nbytes)
++        self.assertEqual(short[0].keys.shape[2], 300)
++
+     def test_trimmable_branch_compact_kv_allocation(self):
+         cache = LRUPromptCache(max_size=10)
+         model = ("test", None, None)
+@@ -1078,6 +1186,12 @@ class TestLRUPromptCache(unittest.TestCase):
+         self.assertEqual(len(store), 3)
+         self.assertEqual(store.nbytes, leaf_kv_bytes + 4 * state_bytes)
+
++        # The engine already reserved the last token for decoding.
++        at_anchor, rest = store.fetch_nearest_cache(model, tokens_a[:256])
++        self.assertEqual(rest, [])
++        self.assertEqual(at_anchor[1].offset, 256)
++        self.assertTrue(mx.array_equal(at_anchor[0][1], anchor_256[0][1]).item())
++
+         # Divergent query sharing 400 tokens hits the 256-token block anchor.
+         divergent = tokens_a[:400] + [9000 + i for i in range(25)]
+         fetched, rest = store.fetch_nearest_cache(model, divergent)

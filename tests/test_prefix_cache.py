@@ -1,0 +1,113 @@
+"""The archived prefix-cache results must be auditable without a GPU or model weights."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from bench.prefix_cache import matrix, validate, workloads
+
+ROOT = Path(matrix.__file__).parent
+RESULTS = ROOT / "results"
+
+
+class ToyTokenizer:
+    def __init__(self):
+        self.words = {}
+
+    def encode(self, text, *, add_special_tokens):
+        assert not add_special_tokens
+        return [self.words.setdefault(word, len(self.words)) for word in text.split()]
+
+
+class PrefixCacheTest(unittest.TestCase):
+    def test_edits_leave_the_remainder_identical(self):
+        tok = ToyTokenizer()
+        for n in (0, 1, 2047, 2048, 2049, 4095):
+            left, right = workloads.pair(tok, n, length=4096)
+            self.assertEqual(len(left), 4096)
+            self.assertEqual(workloads.common_length(left, right), n)
+            self.assertEqual(left[n + 1 :], right[n + 1 :])
+            self.assertNotEqual(workloads.digest(left), workloads.digest(right))
+
+    def test_archive_and_summary(self):
+        groups, variations = validate.audit(RESULTS)
+        self.assertFalse(variations)
+        rows = list(validate.summaries(groups))
+        self.assertEqual(sum(r["n"] for r in rows), 234)
+        self.assertTrue(all(r["exact"] == r["n"] for r in rows))
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+        self.assertEqual(buf.getvalue(), (ROOT / "summary.csv").read_text())
+
+    def test_source_diffs(self):
+        manifest = json.loads((ROOT / "variants" / "sources.json").read_text())
+        for name, digest in manifest["patches"].items():
+            data = (ROOT / "variants" / name).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
+
+    def test_reject_incomplete_or_inconsistent_runs(self):
+        sample = RESULTS / "reuse0-main.jsonl"
+
+        def tamper(record, path, value):
+            for key in path[:-1]:
+                record = record[key]
+            record[path[-1]] = value
+
+        changes = [
+            ((0, "variant"), "revised"),
+            ((0, "snapshot"), "different"),
+            ((0, "code", "models/cache.py"), "bad-source-hash"),
+            ((1, "warm", "cached"), 4097),
+            ((1, "cold", "prompt_hash"), "0" * 64),
+            ((1, "prefill", "after", "entries"), 11),
+            ((1, "exact"), False),
+            ((1, "warm", "ids"), [0] * 8),
+            ((1, "trial"), 1),
+        ]
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            target = root / sample.name
+            target.write_text(sample.read_text())
+            with self.assertRaisesRegex(ValueError, "missing files"):
+                validate.audit(root)
+            validate.audit(root, complete=False)
+            for path, value in changes:
+                rows = [json.loads(line) for line in sample.read_text().splitlines()]
+                tamper(rows, path, value)
+                target.write_text("".join(json.dumps(r) + "\n" for r in rows))
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    validate.audit(root, complete=False)
+            target.write_text("\n".join(sample.read_text().splitlines()[:-1]))
+            with self.assertRaisesRegex(ValueError, "missing cases"):
+                validate.audit(root, complete=False)
+
+    def test_eviction_results(self):
+        records = json.loads((ROOT / "eviction.json").read_text())
+        self.assertEqual(set(records), set(matrix.ALL))
+        manifest = json.loads((ROOT / "variants" / "sources.json").read_text())
+        for tag, record in records.items():
+            self.assertEqual(tag, record["variant"])
+            self.assertEqual(
+                record["source"], manifest["files"][tag]["mlx_lm/models/cache.py"]
+            )
+            cases = {
+                (r["leaf"], r["length"], r["heads"]) for r in record["measurements"]
+            }
+            self.assertEqual(len(cases), 8)
+            if tag == "revised":
+                for r in record["measurements"]:
+                    self.assertEqual(r["charged"], r["logical"])
+                    self.assertEqual(r["after_evict"], r["after_eval"])
+                    self.assertLess(r["after_evict"], r["with_child"])
+
+
+if __name__ == "__main__":
+    unittest.main()
