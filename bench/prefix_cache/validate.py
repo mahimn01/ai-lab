@@ -116,6 +116,22 @@ def check_row(r, args):
     return case
 
 
+def check_sources(meta, variant):
+    manifest = json.loads((ROOT / "variants" / "sources.json").read_text())
+    expected_files = {
+        path.removeprefix("mlx_lm/"): digest
+        for path, digest in manifest["files"][variant].items()
+        if path.startswith("mlx_lm/")
+    }
+    require(meta["code"] == expected_files, "different MLX-LM source")
+    for script in ("engine_probe.py", "workloads.py", "run.py", "matrix.py"):
+        require(
+            meta["harness"][script]
+            == hashlib.sha256((ROOT / script).read_bytes()).hexdigest(),
+            f"{script} differs from measured version",
+        )
+
+
 def load_file(path, spec, variant, *, verify_source=True):
     name, _, model, repeats, extra = spec
     rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -151,19 +167,7 @@ def load_file(path, spec, variant, *, verify_source=True):
         expected = int(extra[extra.index(flag) + 1]) if flag in extra else default
         require(args[key] == expected, f"wrong {key}")
     if verify_source:
-        manifest = json.loads((ROOT / "variants" / "sources.json").read_text())
-        expected_files = {
-            path.removeprefix("mlx_lm/"): digest
-            for path, digest in manifest["files"][variant].items()
-            if path.startswith("mlx_lm/")
-        }
-        require(meta["code"] == expected_files, "different MLX-LM source")
-        for script in ("engine_probe.py", "workloads.py", "run.py", "matrix.py"):
-            require(
-                meta["harness"][script]
-                == hashlib.sha256((ROOT / script).read_bytes()).hexdigest(),
-                f"{script} differs from measured version",
-            )
+        check_sources(meta, variant)
     if pressure:
         calibration = rows.pop(0)
         require(

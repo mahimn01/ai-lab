@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bench.prefix_cache import matrix, validate, workloads
+from bench.prefix_cache import matrix, validate, validate_burst, workloads
 
 ROOT = Path(matrix.__file__).parent
 RESULTS = ROOT / "results"
@@ -88,6 +88,51 @@ class PrefixCacheTest(unittest.TestCase):
             target.write_text("\n".join(sample.read_text().splitlines()[:-1]))
             with self.assertRaisesRegex(ValueError, "missing cases"):
                 validate.audit(root, complete=False)
+
+    def test_burst_controls_and_recorded_difference(self):
+        folders = [ROOT / "bursts" / name for name in ("round1", "round2")]
+        for path in folders:
+            results = validate_burst.audit(path)
+            self.assertEqual(results["512"]["first_different_token"], [None] * 3)
+            self.assertEqual(results["512"]["equal_states"], [True, False, False])
+            self.assertEqual(results["8192"]["first_different_token"], [None, None, 7])
+            self.assertEqual(results["8192"]["equal_states"], [False] * 3)
+        for variant in ("main", "revised"):
+            a, b = [
+                validate_burst.load(path / f"{variant}.jsonl", variant)[1]
+                for path in folders
+            ]
+            for key in a:
+                for field in ("rows", "batch_size_steps"):
+                    self.assertEqual(a[key][field], b[key][field])
+                for row in a[key]["rows"]:
+                    self.assertEqual(len(row["output"]), 48)
+                    self.assertEqual(row["reason"], "length")
+
+    def test_burst_rejects_broken_controls(self):
+        archive = ROOT / "bursts" / "round1"
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / "main.jsonl").write_bytes((archive / "main.jsonl").read_bytes())
+            for field, value, message in (
+                ("cached", 2048, "unexpected cache reuse"),
+                ("prefill", [[0, 2048], [2048, 2062]], "wrong split"),
+                ("state", "0" * 64, "control did not reproduce"),
+                ("output", [0] * 48, "control did not reproduce"),
+            ):
+                rows = [
+                    json.loads(line)
+                    for line in (archive / "revised.jsonl").read_text().splitlines()
+                ]
+                rows[-1]["rows"][-1][field] = value
+                (root / "revised.jsonl").write_text(
+                    "".join(json.dumps(r) + "\n" for r in rows)
+                )
+                with (
+                    self.subTest(field=field),
+                    self.assertRaisesRegex(ValueError, message),
+                ):
+                    validate_burst.audit(root)
 
     def test_eviction_results(self):
         records = json.loads((ROOT / "eviction.json").read_text())

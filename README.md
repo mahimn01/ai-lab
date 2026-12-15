@@ -2,7 +2,7 @@
 
 Tools for ML research on one Apple Silicon Mac, with the measurements behind them. It runs on MLX.
 
-**[Long prompts on an M5 Pro](bench/prefix_cache/)** · What happens when two questions share a document, or the cache has room for exactly one prompt? The study includes 234 paired measurements, the source diffs and an offline validator.
+**[Long prompts on an M5 Pro](bench/prefix_cache/)** · What happens when two questions share a document, or the cache has room for exactly one prompt? The study includes 234 paired measurements, the source diffs and an offline validator. A [three-request follow-up](bench/prefix_cache/BURSTS.md) isolates a case where splitting a prompt changes a greedy answer.
 
 The repo has a trainer for small GPTs, LoRA fine-tuning, weight editing, activation hooks and batched inference, plus a few GPU code paths that replace slow spots in MLX and mlx-lm. Every number below was measured on a Mac Studio (M1 Max, 32 GB) with MLX 0.32.4 and mlx-lm 0.32.2.
 

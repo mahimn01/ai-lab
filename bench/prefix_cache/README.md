@@ -4,7 +4,9 @@ Two readers send the same document to a model and ask different questions. On a 
 
 The more interesting result came from giving the cache **exactly enough space for one prompt**. In the first implementation, inserting an optional 49.125 MiB checkpoint could evict the prompt it depended on. Repeating the identical request then required a full prefill. The revised policy preserves that prompt.
 
-[Raw trials](results/) · [Summary CSV](summary.csv) · [Source revisions and hashes](variants/sources.json) · [Eviction measurements](eviction.json)
+**A limit on output equivalence.** All 234 warm and cold pairs in this study matched within their versions. In a [separate three-request experiment](BURSTS.md), one longer answer differed from upstream at token seven with an 8,192-token prefill step. Changing the chunk boundary reproduced the difference even with cache reads disabled.
+
+[Raw trials](results/) · [Summary CSV](summary.csv) · [Source revisions and hashes](variants/sources.json) · [Eviction measurements](eviction.json) · [Concurrent requests](BURSTS.md)
 
 ## What changed
 
@@ -73,7 +75,7 @@ All **234 pairs** matched on generated token IDs and finish reason. The 170 work
 
 Generation was greedy with up to eight tokens for workload comparisons. Inputs use [deterministic synthetic text](workloads.py) and model-specific tokenizers. A different question changes the suffix and an edit changes a single token. Raw records contain prompt digests, token counts, output token IDs, finish reasons, retained bytes, peak MLX allocation and elapsed milliseconds. The harness waits for an idle engine around each observation. It times the in-process engine, excluding model load, tokenization, HTTP and queueing by other clients.
 
-This was one laptop running on battery. Clock rate, thermal conditions and other CPU activity were uncontrolled. The primary comparison alternated source order, but most smaller groups ran one version at a time. Repetition here estimates timing variability for fixed inputs. Exact greedy matches on these prompts give limited coverage of correctness. Long continuations, concurrent clients, other devices, distributed serving and arbitrary checkpoint policies remain open tests.
+The timed runs used one laptop on battery. Clock rate, thermal conditions and other CPU activity were uncontrolled. The primary comparison alternated source order, but most smaller groups ran one version at a time. Repetition here estimates timing variability for fixed inputs. Exact greedy matches on these prompts give limited coverage of correctness. The [concurrency follow-up](BURSTS.md) tests three simultaneous requests with longer completions. Other devices, sustained traffic, distributed serving and arbitrary checkpoint policies remain open tests.
 
 In a separate Python 3.11 environment with Metal validation enabled, all 141 focused server tests passed on the revision. With the default precision, the same 21 tests failed in full discovery on both trees. Setting [`MLX_ENABLE_TF32=0`](https://ml-explore.github.io/mlx/build/html/usage/precision.html) for the test process gave **545 of 545 passing on main and 555 of 555 on the revision**, with no change to tolerances. The timing results above use the default precision.
 
