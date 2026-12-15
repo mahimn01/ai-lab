@@ -1,5 +1,7 @@
 # MLX-LM prefix cache measurements for 57c68c9
 
+**[Two-Mac serving follow-up](serving/)** · Repeating a short prompt after a longer transcript can change the first greedy token on this revision. The follow-up includes a [four-request reproduction](serving/REPRODUCE.md#check-repeated-requests-after-a-longer-transcript), an M1 Max replication of these 186 pairs and 6,720 timed requests. The original ZIP and measurements below are unchanged.
+
 [Benchmark archive](mlx-lm-2154-benchmarks-57c68c9.zip) · [Summary CSV](summary.csv) · [MLX-LM #2154](https://github.com/ml-explore/mlx-lm/pull/2154)
 
 This archive compares [upstream c99e51b](https://github.com/ml-explore/mlx-lm/commit/c99e51b51c2914022b053df4c9dab71de7cfe123) and [PR commit 57c68c9](https://github.com/mahimn01/mlx-lm/commit/57c68c9f30915a8a8839884040a422aa58538c42). The CSV uses `main` and `revised` for those commits. These 186 pairs are separate from the [earlier four-version study](../../README.md).

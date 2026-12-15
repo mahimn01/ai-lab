@@ -2,6 +2,8 @@
 
 Tools for ML research on one Apple Silicon Mac, with the measurements behind them. It runs on MLX.
 
+**[Serving the same documents on two Macs](bench/prefix_cache/revisions/57c68c9/serving/)** · With four clients and a 3,072 MiB cache, the hybrid cache in MLX-LM #2154 served 1.94× as many requests per second as upstream on an M5 Pro and 2.19× on an M1 Max. A separate four-request test exposed an exact-hit regression on both machines. [Reproduce it](bench/prefix_cache/revisions/57c68c9/serving/REPRODUCE.md#check-repeated-requests-after-a-longer-transcript).
+
 **[Long prompts on an M5 Pro](bench/prefix_cache/)** · What happens when two questions share a document, or the cache has room for exactly one prompt? The study includes 234 paired measurements, the source diffs and an offline validator. A [three-request follow-up](bench/prefix_cache/BURSTS.md) isolates a case where splitting a prompt changes a greedy answer.
 
 The repo has a trainer for small GPTs, LoRA fine-tuning, weight editing, activation hooks and batched inference, plus a few GPU code paths that replace slow spots in MLX and mlx-lm. Every number below was measured on a Mac Studio (M1 Max, 32 GB) with MLX 0.32.4 and mlx-lm 0.32.2.

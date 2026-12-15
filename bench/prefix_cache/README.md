@@ -1,5 +1,7 @@
 # Which part of a long prompt survives a cache limit?
 
+**[Newer revision on M5 Pro and M1 Max](revisions/57c68c9/serving/)** · Four clients benefit when documents repeat and the cache can hold them. A separate single-client experiment found a changed first token on an exact cache hit. The results below cover the earlier revision.
+
 Two readers send the same document to a model and ask different questions. On a 64 GB M5 Pro, the second request to Qwen3.5-4B took a median **1,282 ms to the first token on MLX-LM main and 44 ms with the revised cache**, with 4,096 shared tokens. Each version ran 20 times. At the same length, editing the first token gave both versions zero reuse.
 
 The more interesting result came from giving the cache **exactly enough space for one prompt**. In the first implementation, inserting an optional 49.125 MiB checkpoint could evict the prompt it depended on. Repeating the identical request then required a full prefill. The revised policy preserves that prompt.

@@ -1,0 +1,237 @@
+{
+  "cancellations": [
+    {
+      "cached": 0,
+      "cap_mib": 3072,
+      "case": "waiting",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 2560,
+      "cap_mib": 3072,
+      "case": "prefill_continue",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 3072,
+      "case": "prefill_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 3072,
+      "case": "decode_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 512,
+      "case": "waiting",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 2560,
+      "cap_mib": 512,
+      "case": "prefill_continue",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 512,
+      "case": "prefill_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 512,
+      "case": "decode_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "main"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 3072,
+      "case": "waiting",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 2560,
+      "cap_mib": 3072,
+      "case": "prefill_continue",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 2048,
+      "cap_mib": 3072,
+      "case": "prefill_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 4096,
+      "cap_mib": 3072,
+      "case": "decode_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 0,
+      "cap_mib": 512,
+      "case": "waiting",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 2560,
+      "cap_mib": 512,
+      "case": "prefill_continue",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 2048,
+      "cap_mib": 512,
+      "case": "prefill_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    },
+    {
+      "cached": 4096,
+      "cap_mib": 512,
+      "case": "decode_branch",
+      "matches_cold": true,
+      "peer_completed": "length",
+      "variant": "revised"
+    }
+  ],
+  "mixed": {
+    "aligned_vs_recompute": {
+      "chunks_different": 0,
+      "different_rows": [],
+      "outputs_different": 0,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 0
+    },
+    "anchors": {
+      "hits": 23,
+      "matched": 23,
+      "stages": 24,
+      "total_cached": 86016
+    },
+    "main_vs_aligned": {
+      "chunks_different": 35,
+      "different_rows": [
+        2,
+        21,
+        32,
+        33,
+        38,
+        46
+      ],
+      "outputs_different": 6,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 23,
+      "same_schedule": false,
+      "states_different": 26
+    },
+    "main_vs_without_reads": {
+      "chunks_different": 20,
+      "different_rows": [
+        2,
+        6,
+        38,
+        46
+      ],
+      "outputs_different": 4,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 20
+    },
+    "main_vs_without_splits_or_reads": {
+      "chunks_different": 0,
+      "different_rows": [],
+      "outputs_different": 0,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 0
+    },
+    "without_reads_vs_force_splits": {
+      "chunks_different": 0,
+      "different_rows": [],
+      "outputs_different": 0,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 0
+    }
+  },
+  "unique": {
+    "main_vs_without_reads": {
+      "chunks_different": 20,
+      "different_rows": [
+        1,
+        25
+      ],
+      "outputs_different": 2,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 20
+    },
+    "main_vs_without_splits_or_reads": {
+      "chunks_different": 0,
+      "different_rows": [],
+      "outputs_different": 0,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 0
+    },
+    "without_reads_vs_force_splits": {
+      "chunks_different": 0,
+      "different_rows": [],
+      "outputs_different": 0,
+      "reasons_different": 0,
+      "requests": 48,
+      "restorations_different": 0,
+      "same_schedule": true,
+      "states_different": 0
+    }
+  }
+}

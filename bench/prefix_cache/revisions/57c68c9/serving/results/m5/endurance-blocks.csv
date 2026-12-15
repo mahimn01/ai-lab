@@ -1,0 +1,5 @@
+workload,block,seed,first,latency_from,completed_per_variant,main_rps,revised_rps,ratio,main_peak_live,revised_peak_live,main_p50_ms,revised_p50_ms,main_p95_ms,revised_p95_ms,main_prefill_calls,revised_prefill_calls,completed_hits,completed_misses,different_with_hit,different_without_hit,reasons_different
+sequence-10,0,315,main,submission,144,0.6407,1.24488,1.94299,4,4,2425.324,684.256,4781.422,3054.805,1181,606,75,69,15,9,0
+sequence-20,0,315,revised,submission,144,0.63721,1.90241,2.98553,4,4,2418.1,471.652,4780.812,918.77,1181,392,104,40,16,4,0
+sequence-20,1,831,main,submission,144,0.63608,1.90188,2.99,4,4,2467.366,479.442,4865.998,967.762,1181,392,104,40,18,5,0
+sequence-10,1,831,revised,submission,144,0.62959,1.23614,1.96342,4,4,2478.996,700.796,4870.164,3126.969,1181,606,75,69,10,11,0

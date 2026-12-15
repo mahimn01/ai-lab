@@ -1,0 +1,25 @@
+{
+  "commits": {
+    "main": "c99e51b51c2914022b053df4c9dab71de7cfe123",
+    "revised": "57c68c9f30915a8a8839884040a422aa58538c42"
+  },
+  "patches": {
+    "2154.patch": "264a59277041c6cfc93f6a88a3924380c7846d64b421aafcb91943d22fd75690"
+  },
+  "files": {
+    "main": {
+      "mlx_lm/models/cache.py": "2d05a45d369a6761f00c1636e8d907328f17db32d4f3ee6ce6dcb72af44fe306",
+      "mlx_lm/server_v2/engine/core.py": "6c824bea0a4b5e6184185bcee71d21252cae3b61ce2e39701a2df11b67344e5a",
+      "mlx_lm/server_v2/engine/generations.py": "80ffc783422726a67a4f89f6301c34be2110ef5889e6449ee6190633fcd21939",
+      "tests/test_server.py": "a50e49389f3483cf9dac054657ceca90cf18c3094975d9c105d1c21c877297db",
+      "tests/server_v2/engine/test_core.py": "334ea6596ad01dbcb4b4b66f808e96b8c4577acd1496f6134b37de0686eb9fed"
+    },
+    "revised": {
+      "mlx_lm/models/cache.py": "0593cccabfe4d025d75ceccf42dc2e097f368bfdfeba418f14d2763fb22f6b21",
+      "mlx_lm/server_v2/engine/core.py": "94fe2c4976373cdd1f4a3532fb627e217a3be4036db9430a6800a450a9ecacb6",
+      "mlx_lm/server_v2/engine/generations.py": "0f35d371d5ce71516a9212ce067d18ff634305122a200c06996b7e9a1a265db9",
+      "tests/test_server.py": "6c5c01ade39cef28fc1fe7b72c75943cb4f45d77837a99474ddf58177dc85ae7",
+      "tests/server_v2/engine/test_core.py": "8dd50a363de5f31b1f2e93b244bdfa819853f2286af2803a5211c9c0e199d43e"
+    }
+  }
+}
